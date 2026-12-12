@@ -1,6 +1,7 @@
 import React from 'react';
 
 type ZoneOpt = { zone: string; label: string };
+type PlaceHit = { name: string; zone: string };
 
 export default function ZonePicker({
   filtered,
@@ -11,6 +12,8 @@ export default function ZonePicker({
   onAdd,
   onClearAll,
   hasFavorites = false,
+  places = [],
+  onAddPlace,
 }: {
   filtered: ZoneOpt[];
   selected: string;
@@ -20,6 +23,8 @@ export default function ZonePicker({
   onAdd: (zone?: string) => void;
   onClearAll?: () => void;
   hasFavorites?: boolean;
+  places?: PlaceHit[];
+  onAddPlace?: (p: PlaceHit) => void;
 }) {
   const hasMatches = filtered.length > 0;
 
@@ -29,7 +34,7 @@ export default function ZonePicker({
       <div className='flex flex-wrap items-center gap-2 rounded-lg border border-slate-800 bg-slate-900/50 px-2 py-1'>
         {/* Search */}
         <input
-          placeholder="Search timezones… (try 'BST' or 'Tokyo')"
+          placeholder="Search timezones… (try 'BST', 'Los Angeles' or a city)"
           className='h-9 w-52 rounded-md border border-slate-800 bg-slate-950 px-3 text-slate-100 placeholder-slate-500 focus:ring-2 focus:ring-slate-600 focus:outline-none'
           value={query}
           onChange={(e) => onQuery(e.target.value)}
@@ -96,6 +101,25 @@ export default function ZonePicker({
           >
             Remove all
           </button>
+        )}
+
+        {/* Place results (city -> timezone) */}
+        {places.length > 0 && onAddPlace && (
+          <ul className='flex basis-full flex-wrap gap-1 pb-1 text-xs'>
+            <li className='self-center text-slate-400'>Places:</li>
+            {places.map((p) => (
+              <li key={`${p.name}|${p.zone}`}>
+                <button
+                  type='button'
+                  onClick={() => onAddPlace(p)}
+                  className='rounded-md border border-slate-700 px-2 py-1 text-slate-200 hover:bg-slate-800'
+                  title={`Add ${p.name} (${p.zone})`}
+                >
+                  {p.name} · {p.zone}
+                </button>
+              </li>
+            ))}
+          </ul>
         )}
       </div>
     </div>

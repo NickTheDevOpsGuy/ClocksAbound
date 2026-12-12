@@ -8,6 +8,7 @@ import ClockComponent from '@components/Clock';
 import ZonePicker from '@components/ZonePicker';
 import allTimeZones from '@/lib/timezones';
 import { useDebouncedValue } from '@hooks/useDebouncedValue';
+import { searchPlaces, type PlaceHit } from '@/lib/placeSearch';
 
 type ZoneOpt = { zone: string; label: string; customLabel?: string };
 
@@ -33,7 +34,9 @@ export default function App() {
   );
 
   // — derived: debounced query for filtering —
-  const q = query.toLowerCase();
+  // normalize so "Los Angeles", "los_angeles" and "los-angeles" all match
+  const norm = (v: string) => v.toLowerCase().replace(/[\s_-]+/g, ' ').trim();
+  const q = norm(query);
   const qDebounced = useDebouncedValue(q, 200);
 
   // — favorites (storage + one-time migration) —
@@ -138,7 +141,7 @@ export default function App() {
   const filtered = useMemo(() => {
     const summer = new Date(Date.UTC(new Date().getFullYear(), 6, 1));
     return options.filter((o) => {
-      const labelHit = o.label.toLowerCase().includes(qDebounced);
+      const labelHit = norm(o.label).includes(qDebounced);
       const abbrNow = tzAbbrev(o.zone).toLowerCase();
       const abbrSummer = tzAbbrev(o.zone, summer).toLowerCase();
       const abbrHit =
@@ -147,6 +150,22 @@ export default function App() {
     });
   }, [options, qDebounced]);
 
+  // — place search (city/place -> timezone) —
+  const [places, setPlaces] = useState<PlaceHit[]>([]);
+  useEffect(() => {
+    if (qDebounced.length < 3) {
+      setPlaces([]);
+      return;
+    }
+    const ctrl = new AbortController();
+    searchPlaces(qDebounced, ctrl.signal)
+      .then(setPlaces)
+      .catch(() => {
+        if (!ctrl.signal.aborted) setPlaces([]);
+      });
+    return () => ctrl.abort();
+  }, [qDebounced]);
+
   useEffect(() => {
     if (!filtered.some((o) => o.zone === selected)) {
       if (filtered[0]?.zone) setSelected(filtered[0].zone);
@@ -154,10 +173,11 @@ export default function App() {
   }, [filtered, selected]);
 
   // — handlers: add / remove / reorder —
-  function addZone(zoneKey?: string) {
+  function addZone(zoneKey?: string, customName?: string) {
     const key = zoneKey ?? selected;
-    const picked = options.find((o) => o.zone === key);
-    if (!picked) return;
+    const base = options.find((o) => o.zone === key);
+    if (!base) return;
+    const picked: ZoneOpt = customName ? { ...base, label: customName } : base;
     if (safeZones.some((z) => z.zone === picked.zone)) {
       pushToast('⚠️ Already in favorites', 'warn');
       return;
@@ -286,7 +306,9 @@ export default function App() {
             query={query}
             onQuery={setQuery}
             onSelect={setSelected}
-            onAdd={addZone}
+            onAdd={(z) => addZone(z)}
+            places={places}
+            onAddPlace={(p) => addZone(p.zone, p.name)}
             onClearAll={() => {
               if (confirm('Remove all favorites?')) setZones([]);
             }}
