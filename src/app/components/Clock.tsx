@@ -33,7 +33,7 @@ export default function Clock({
     minute: '2-digit',
     second: '2-digit',
     timeZone: zone,
-    hour12,
+    hourCycle: hour12 ? 'h12' : 'h23',
   }).format(now);
 
   const abbreviation =
